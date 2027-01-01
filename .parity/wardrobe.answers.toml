@@ -23,7 +23,7 @@ why = "The glue here is for databases and is held to the promises of roleplay's 
 verdict = "project"
 behavior = "the hooks to D1 would go untested"
 
-[[files."scripts/check".f1ee0013894e]]
+[[files."scripts/check".7a5fd15a2b15]]
 why = "Nothing here opens a browser, and Node can count which lines of the hooks the tests reach"
 verdict = "project"
 behavior = "the check would start a browser for a suite that isn't here"
