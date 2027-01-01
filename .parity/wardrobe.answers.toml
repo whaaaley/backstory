@@ -1,4 +1,10 @@
 [files]
+[files.".canon/canon.toml"]
+
+[[files.".canon/canon.toml".3da8f25ec87e]]
+why = "wardrobe pins the component library to its tests as a submodule, and backstory has none"
+verdict = "project"
+behavior = "canon would be told to skip a folder that isn't here"
 [files.".gitignore"]
 
 [[files.".gitignore".a91999b52607]]
