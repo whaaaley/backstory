@@ -1,0 +1,3 @@
+[submodule "roleplay"]
+	path = roleplay
+	url = https://github.com/whaaaley/roleplay.git
