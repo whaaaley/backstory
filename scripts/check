@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
-# Holds each tool here to what roleplay asks of it. The engine and the example programs are built from the roleplay in this folder, at the commit that git names.
+# Holds each tool here to what roleplay asks of it, and the glue of roleplay's two trials to what they ask. The engine and the programs are built from the roleplay in this folder, at the commit that git names.
 # The WebAssembly tools come from the watertight project next door, or from the folder WATERTIGHT.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-WATERTIGHT=$(realpath "${WATERTIGHT:-../watertight}") roleplay/scripts/engine --build
-node --test --no-warnings --test-reporter=dot d1/tests/run.ts
+
+# What passes here has to be about that very commit, with nothing changed in it.
+pinned=$(git ls-files --stage roleplay | cut -d' ' -f2)
+[[ $(git -C roleplay rev-parse HEAD) = "$pinned" ]] || { echo "roleplay/ isn't at $pinned, the commit that git names here. git submodule update brings it back, and git add roleplay names another one"; exit 1; }
+[[ -z $(git -C roleplay status --porcelain) ]] || { echo "something is changed in roleplay/"; git -C roleplay status --short; exit 1; }
+
+WATERTIGHT=$(realpath "${WATERTIGHT:-../watertight}")
+export WATERTIGHT
+roleplay/scripts/engine --build
+roleplay/scripts/core build
+node --test --no-warnings --test-reporter=dot d1/tests/run.ts d1/trials/tests/run.ts d1/trials/tests/share.ts
 echo "the hooks to D1 keep what roleplay asks"

@@ -12,6 +12,8 @@ It does for roleplay what [wardrobe](https://github.com/whaaaley/wardrobe) does 
 | --- | --- | --- |
 | `d1/` | [D1](https://developers.cloudflare.com/d1/), Cloudflare's database | reading a row, saving a row |
 
+`d1/trials/` has the hooks of roleplay's two first trials, each written for one procedure. The ones in `d1/` work for every program.
+
 Glue decides nothing. Roleplay says what each hook has to promise, and its tests try every promise on any tool. A tool stands here once it passes them all.
 
 ## Testing instructions
