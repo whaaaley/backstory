@@ -1,0 +1,7 @@
+[files]
+[files.".gitignore"]
+
+[[files.".gitignore".a91999b52607]]
+why = "Cloudflare's local runtime leaves its files in .wrangler/, and wardrobe has none"
+verdict = "project"
+behavior = "the runtime's files would show up as new in git"

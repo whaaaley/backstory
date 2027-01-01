@@ -1,0 +1,2 @@
+reference = "../wardrobe"
+swaps = [{ from = "wardrobe", to = "backstory" }, { from = "cosplay", to = "roleplay" }]
