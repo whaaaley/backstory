@@ -1,0 +1,113 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Each step after the setup runs even when an earlier one failed, so one failure hides no other.
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: true
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.4
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: .node-version
+          run-install: false
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      # watertight says whether a WebAssembly file can reach anything outside. Its own two files are built from their text.
+      - name: Clone watertight
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: whaaaley/watertight
+          ref: 0bbc89c01d3f5349ee81fe9cca8b8912f87dcca8
+          path: build/watertight
+          persist-credentials: false
+
+      - name: Set up the WebAssembly tools
+        working-directory: build/watertight
+        env:
+          WASM_TOOLS: 1.264.0
+          WASM_TOOLS_SHA256: cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1
+          WASMTIME: 52.0.1
+          WASMTIME_SHA256: d9ba28a44c5eef07c6ca9290264433087895a601aef48ba7ea37d92922fdca9b
+        run: |
+          fetch() {
+            curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$1" "https://github.com/bytecodealliance/$2"
+            echo "$3  $RUNNER_TEMP/$1" | sha256sum --check
+          }
+          fetch wasm-tools.tar.gz "wasm-tools/releases/download/v$WASM_TOOLS/wasm-tools-$WASM_TOOLS-x86_64-linux.tar.gz" "$WASM_TOOLS_SHA256"
+          fetch wasmtime.tar.xz "wasmtime/releases/download/v$WASMTIME/wasmtime-v$WASMTIME-x86_64-linux.tar.xz" "$WASMTIME_SHA256"
+          mkdir -p .tools/bin build
+          tar -xzf "$RUNNER_TEMP/wasm-tools.tar.gz" -C .tools/bin --strip-components=1 --wildcards '*/wasm-tools'
+          tar -xJf "$RUNNER_TEMP/wasmtime.tar.xz" -C .tools/bin --strip-components=1 --wildcards '*/wasmtime'
+          .tools/bin/wasm-tools parse wasm/watertight.wat -o build/watertight.wasm
+          .tools/bin/wasm-tools parse host/cli.wat -o build/cli.wasm
+
+      # Each commit a pull request or push brings must be one Conventional Commits line, as the commit-msg hook asks of each commit made here.
+      # A branch is read from main on every push, since a newer push cancels the run of the one before it; a manual run brings none.
+      # When main is rewritten its earlier commit is gone, so it brings the commits no other branch on GitHub holds.
+      - name: Commit messages
+        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || (github.ref != 'refs/heads/main' && 'origin/main') || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          GOBIN="$RUNNER_TEMP" go install github.com/whaaaley/motto@v0.2.41
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            commits=$(git rev-list "$BASE..$HEAD_SHA")
+          else
+            commits=$(git rev-list "$HEAD_SHA" --not --exclude="origin/$GITHUB_REF_NAME" --exclude=origin/HEAD --remotes=origin)
+          fi
+          for commit in $commits; do
+            git log -1 --format=%B "$commit" > "$RUNNER_TEMP/message"
+            "$RUNNER_TEMP/motto" --file "$RUNNER_TEMP/message"
+          done
+
+      # The repository's own GitHub page holds its description, website, topics and badges, read with the job's token.
+      - name: GitHub page
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check github
+
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: scripts/check lint
+
+      - name: Test
+        if: ${{ !cancelled() }}
+        env:
+          WATERTIGHT: build/watertight
+        run: scripts/check test
+
+      - name: Canon rules
+        if: ${{ !cancelled() }}
+        run: |
+          GOBIN="$RUNNER_TEMP" go install github.com/whaaaley/canon@v0.11.5
+          PATH="$RUNNER_TEMP:$PATH" scripts/check decisions

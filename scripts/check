@@ -1,27 +1,62 @@
 #!/usr/bin/env bash
-# Holds each tool here to what roleplay asks of it, and the glue of roleplay's two trials to what they ask. The engine and the programs are built from the roleplay in this folder, at the commit that git names.
-# The WebAssembly tools come from the watertight project next door, or from the folder WATERTIGHT.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# What passes here has to be about that very commit. A change in roleplay/ would be left out without a word, so it is refused first.
-pinned=$(git ls-files --stage roleplay | cut -d' ' -f2)
-[[ $(git -C roleplay rev-parse HEAD) = "$pinned" ]] || { echo "roleplay/ isn't at $pinned, the commit that git names here. git submodule update brings it back, and git add roleplay names another one"; exit 1; }
-changed=$(git -C roleplay status --porcelain --untracked-files=all)
-[[ -z $changed ]] || { echo "something is changed in roleplay/"; echo "$changed"; exit 1; }
+# Runs one of backstory's checks, named by the first argument. roleplay/ is a repository of its own and has its own checks.
+lint() {
+  # Each file's name says what the file is, by Conventional Files.
+  go run github.com/whaaaley/dogtag@v0.5.0
+  # The glue and its tests fit the types of roleplay's hooks and of Cloudflare.
+  node_modules/.bin/tsc -p .
+}
 
-WATERTIGHT=$(realpath "${WATERTIGHT:-../watertight}")
-export WATERTIGHT
+# Runs all tests in a new folder, with what this is called with given on to Node.
+# The WebAssembly tools come from the watertight project next door, or from the folder WATERTIGHT.
+fresh() {
+  # What passes here has to be about the very commit that git names. A change in roleplay/ would be left out without a word, so it is refused first.
+  pinned=$(git ls-files --stage roleplay | cut -d' ' -f2)
+  [[ $(git -C roleplay rev-parse HEAD) = "$pinned" ]] || { echo "roleplay/ isn't at $pinned, the commit that git names here. git submodule update brings it back, and git add roleplay names another one"; exit 1; }
+  changed=$(git -C roleplay status --porcelain --untracked-files=all)
+  [[ -z $changed ]] || { echo "something is changed in roleplay/"; echo "$changed"; exit 1; }
 
-# All of it is built and tested in a new folder, with roleplay as the commit has it. So no file that git was told to ignore gets in, and two checks at once don't meet.
-mkdir -p build
-fresh=$(mktemp -d "$PWD/build/check.XXXXXX")
-trap 'rm -rf "$fresh"' EXIT
-mkdir "$fresh/roleplay"
-git -C roleplay archive "$pinned" | tar -x -C "$fresh/roleplay"
-cp -r d1 package.json "$fresh"
-cd "$fresh"
-roleplay/scripts/engine --build
-roleplay/scripts/core build
-node --test --no-warnings --test-reporter=dot d1/tests/run.ts d1/trials/tests/run.ts d1/trials/tests/share.ts
-echo "the hooks to D1 keep what roleplay asks"
+  WATERTIGHT=$(realpath "${WATERTIGHT:-../watertight}")
+  export WATERTIGHT
+
+  # All of it is built and tested in a new folder, with roleplay as the commit has it. So no file that git was told to ignore gets in, and two checks at once don't meet.
+  mkdir -p build
+  fresh=$(mktemp -d "$PWD/build/check.XXXXXX")
+  trap 'rm -rf "$fresh"' EXIT
+  mkdir "$fresh/roleplay"
+  git -C roleplay archive "$pinned" | tar -x -C "$fresh/roleplay"
+  cp -r d1 package.json "$fresh"
+  cd "$fresh"
+  roleplay/scripts/engine --build
+  roleplay/scripts/core build
+  node --test --no-warnings "$@" d1/tests/run.ts d1/trials/tests/run.ts d1/trials/tests/share.ts
+}
+
+test() {
+  # Each tool here is held to what roleplay asks of it, and the glue of roleplay's two trials to what they ask.
+  fresh --test-reporter=dot
+  echo "the hooks to D1 keep what roleplay asks"
+}
+
+cov() {
+  # Node counts what runs in the tests themselves. What runs in Cloudflare's runtime it can't see, so of the trials it knows nothing.
+  fresh --experimental-test-coverage --test-coverage-include='d1/*.ts' --test-reporter=spec
+}
+
+decisions() {
+  canon check
+}
+
+github() {
+  # The repository's own GitHub page: a description of 115 to 140 characters, a website and at least 5 topics.
+  read -r length topics website < <(gh repo view --json description,homepageUrl,repositoryTopics --jq '"\(.description // "" | length) \([.repositoryTopics[]?.name] | length) \(.homepageUrl // "")"')
+  (( length >= 115 && length <= 140 )) || { echo "github: the description is $length characters, not 115 to 140"; exit 1; }
+  [ -n "$website" ] || { echo "github: the repository names no website"; exit 1; }
+  (( topics >= 5 )) || { echo "github: the repository has $topics topics, not 5 or more"; exit 1; }
+}
+
+declare -F "${1:-}" >/dev/null || { echo "usage: scripts/check lint|test|cov|decisions|github" >&2; exit 2; }
+"$@"
