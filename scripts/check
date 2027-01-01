@@ -7,7 +7,9 @@ cd "$(dirname "$0")/.."
 # What passes here has to be about that very commit, with nothing changed in it.
 pinned=$(git ls-files --stage roleplay | cut -d' ' -f2)
 [[ $(git -C roleplay rev-parse HEAD) = "$pinned" ]] || { echo "roleplay/ isn't at $pinned, the commit that git names here. git submodule update brings it back, and git add roleplay names another one"; exit 1; }
-[[ -z $(git -C roleplay status --porcelain) ]] || { echo "something is changed in roleplay/"; git -C roleplay status --short; exit 1; }
+# The settings of this computer could hide a new file from git, and Go would build it all the same.
+changed=$(git -C roleplay -c core.excludesFile=/dev/null status --porcelain --untracked-files=all)
+[[ -z $changed ]] || { echo "something is changed in roleplay/"; echo "$changed"; exit 1; }
 
 WATERTIGHT=$(realpath "${WATERTIGHT:-../watertight}")
 export WATERTIGHT

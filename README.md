@@ -12,7 +12,16 @@ It does for roleplay what [wardrobe](https://github.com/whaaaley/wardrobe) does 
 | --- | --- | --- |
 | `d1/` | [D1](https://developers.cloudflare.com/d1/), Cloudflare's database | reading a row, saving a row |
 
-`d1/trials/` has the hooks of roleplay's two first trials, each written for one procedure. The ones in `d1/` work for every program.
+`d1/trials/` has the hooks of roleplay's two first trials, each written for one procedure. The ones in `d1/` work for every program that the engine can run so far, which is one whose procedures read one row, change it and answer. [The file of a program](https://github.com/whaaaley/roleplay/blob/main/docs/file.md) says what such a program may hold.
+
+The database has to be laid out the way `d1/hooks.ts` expects:
+
+- A table is called as in the program, with a small letter in front, and its columns are called like the fields.
+- The requests stand in a table made with the exact line `REQUEST` in `d1/hooks.ts`.
+- Roles are found in a table `teamMember` with `team`, `user` and `role`. The name is fixed for now, since the file of a program doesn't say yet how a role is found.
+- There are no triggers, no columns worked out from others, and no keys that change a row along with another one. A save stops when it finds one.
+
+Nothing here makes these tables yet.
 
 Glue decides nothing. Roleplay says what each hook has to promise, and its tests try every promise on any tool. A tool stands here once it passes them all.
 
