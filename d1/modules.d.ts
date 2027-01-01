@@ -3,7 +3,7 @@ declare module '*.wasm' {
   const module: WebAssembly.Module
   export default module
 }
-declare module '*.program' {
+declare module '*.rpb' {
   const bytes: ArrayBuffer
   export default bytes
 }

@@ -16,7 +16,7 @@ import { DATE } from './runtime.ts'
 
 const here = (path: string) => new URL(`../../${path}`, import.meta.url)
 const script = (path: string) => ({ type: 'ESModule' as const, path, contents: stripTypeScriptTypes(readFileSync(here(path), 'utf8')) })
-const data = (name: string) => ({ type: 'Data' as const, path: `d1/tests/${name}.program`, contents: readFileSync(here(`roleplay/engine/build/${name}.program`)) })
+const data = (name: string) => ({ type: 'Data' as const, path: `d1/tests/${name}.rpb`, contents: readFileSync(here(`roleplay/engine/build/${name}.rpb`)) })
 
 // What each request that waits has to do meanwhile, by its number.
 const waiting = new Map<string, () => Promise<void>>()

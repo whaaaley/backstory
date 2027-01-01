@@ -5,10 +5,10 @@ import { counted } from '../../roleplay/engine/tests/counted.ts'
 import { d1 } from '../hooks.ts'
 import { broken, type Breaks } from './broken.ts'
 import module from './engine.wasm'
-import bookmarks from './bookmarks.program'
-import drafts from './drafts.program'
-import forms from './forms.program'
-import notes from './notes.program'
+import bookmarks from './bookmarks.rpb'
+import drafts from './drafts.rpb'
+import forms from './forms.rpb'
+import notes from './notes.rpb'
 
 const apps = { bookmarks: start(module, bookmarks), drafts: start(module, drafts), forms: start(module, forms), notes: start(module, notes) }
 
