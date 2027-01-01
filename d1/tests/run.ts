@@ -23,7 +23,7 @@ const waiting = new Map<string, () => Promise<void>>()
 const mf = new Miniflare(convertV4MiniflareOptions({
   modules: [
     script('d1/tests/worker.ts'), script('d1/tests/broken.ts'), script('d1/hooks.ts'),
-    ...['hooks/drive', 'hooks/file', 'hooks/interface', 'hooks/safe', 'tests/counted'].map((name) => script(`roleplay/engine/${name}.ts`)),
+    ...['hooks/drive', 'hooks/file', 'hooks/interface', 'hooks/reckon', 'hooks/safe', 'tests/counted'].map((name) => script(`roleplay/engine/${name}.ts`)),
     { type: 'CompiledWasm' as const, path: 'd1/tests/engine.wasm', contents: readFileSync(here('roleplay/engine/build/engine.wasm')) },
     ...['bookmarks', 'drafts', 'forms', 'notes'].map(data),
   ],
