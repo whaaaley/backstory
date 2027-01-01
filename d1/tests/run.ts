@@ -5,7 +5,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import { after, before, test } from 'node:test'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { readFile } from '../../roleplay/engine/hooks/file.ts'
-import { CHANGED, SAVED, type Value } from '../../roleplay/engine/hooks/interface.ts'
+import { CHANGED, FAILED, SAVED, type Value } from '../../roleplay/engine/hooks/interface.ts'
 import { promises, type World } from '../../roleplay/engine/tests/promises.ts'
 import { built, home, type More, type Place, requests, wide } from '../../roleplay/engine/tests/requests.ts'
 import { d1 } from '../hooks.ts'
@@ -156,7 +156,7 @@ test('nothing is saved where the table of the requests is another one, or other 
     await startDraft()
     await run(...change)
     try {
-      assert.deepEqual(await askDraft(mia), { answer: { kind: 'Failed', says: 'Failed to save the draft.' }, reads: 1, saves: [] }, change.join('; '))
+      assert.deepEqual(await askDraft(mia), { answer: { kind: 'Failed', says: 'Failed to save the draft.' }, reads: 1, saves: [FAILED] }, change.join('; '))
       assert.equal(await draftTitle(), 'Old')
     } finally {
       await run(...undo)

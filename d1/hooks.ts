@@ -1,6 +1,6 @@
 // The hooks to D1, Cloudflare's database. They keep the promises of roleplay's interface for any table of a program.
 import type { Fact, File, Procedure, Table } from '../roleplay/engine/hooks/file.ts'
-import { CHANGED, type Found, type Hooks, SAVED, UNKNOWN, type Value } from '../roleplay/engine/hooks/interface.ts'
+import { CHANGED, FAILED, type Found, type Hooks, SAVED, UNKNOWN, type Value } from '../roleplay/engine/hooks/interface.ts'
 
 // A name from the file stands in SQL only in quotes.
 const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`
@@ -60,16 +60,24 @@ const save = async (db: D1Database, file: File, procedure: Procedure, me: number
   const may = [...new Set([...pick.map((field) => table.read[field]), ...sets.map(([field]) => table.edit[field])])].map((rights) => `(facts & ${rights}) <> 0`)
   // No table of a program can be called `_seen`, since a name begins with a letter.
   // D1 takes 100 values in a statement. A file that passes the check has 32 fields here at most.
-  const guard = db.prepare(`INSERT OR ABORT INTO request (number, holds) VALUES (?3, (WITH _seen AS MATERIALIZED (${seen(file, procedure)}) SELECT 1 FROM _seen WHERE ${joined([...same, ...may], 'AND')}))`)
+  const guard = () => db.prepare(`INSERT OR ABORT INTO request (number, holds) VALUES (?3, (WITH _seen AS MATERIALIZED (${seen(file, procedure)}) SELECT 1 FROM _seen WHERE ${joined([...same, ...may], 'AND')}))`)
     .bind(me, id, request, ...row)
-  const write = db.prepare(`UPDATE OR ABORT ${called(table.name)} SET ${sets.map(([field], i) => `${quoted(table.fields[field].name)} = ?${i + 2}`).join(', ')} WHERE id = ?1`)
+  const write = () => db.prepare(`UPDATE OR ABORT ${called(table.name)} SET ${sets.map(([field], i) => `${quoted(table.fields[field].name)} = ?${i + 2}`).join(', ')} WHERE id = ?1`)
     .bind(id, ...sets.map(([, value]) => value))
 
+  let batch: D1PreparedStatement[]
   try {
-    await db.batch([db.prepare(LOOK), guard, write])
+    batch = [db.prepare(LOOK), guard(), write()]
+  } catch {
+    // Nothing was sent yet.
+    return FAILED
+  }
+  try {
+    await db.batch(batch)
     return SAVED
   } catch (error) {
-    if (String(error).includes('malformed JSON')) throw new Error('a save could do more here than the program says', { cause: error })
+    // LOOK stopped it, so the batch is undone.
+    if (String(error).includes('malformed JSON')) return FAILED
     // D1 names the reason only in the text of its error. With other words it would be UNKNOWN, which is still true.
     return String(error).includes('NOT NULL constraint failed: request.holds') ? CHANGED : UNKNOWN
   }
