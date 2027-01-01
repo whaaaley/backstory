@@ -1,7 +1,9 @@
 // The two hooks of the second trial, for `sendShare`. They fetch and store, and decide nothing.
 // Each one has a promise. The proof in ../proofs rests on them, and ../tests holds them to it.
 // When a hook throws, nothing was written.
+import type { D1Database } from '@cloudflare/workers-types'
 import { CHANGED, exact, SAVED, text, UNKNOWN } from './database.ts'
+import { safeAsync } from '../../../roleplay/engine/hooks/safe.ts'
 
 // What was read, just as the database gave it.
 type Bookmark = { owner: number; url: string; title: string }
@@ -52,10 +54,7 @@ export const saveShares = async (db: D1Database, me: number, id: number, shares:
   const notify = db.prepare(`INSERT INTO note (request, receiver, bookmark, title, url, message)
     SELECT ?2, value ->> 'receiver', value ->> 'bookmark', ?3, ?4, value ->> 'message' FROM json_each(?1)`).bind(rows, request, title, url)
 
-  try {
-    await db.batch([guard, add, notify])
-    return SAVED
-  } catch (error) {
-    return String(error).includes('NOT NULL constraint failed: request.holds') ? CHANGED : UNKNOWN
-  }
+  const { error } = await safeAsync(() => db.batch([guard, add, notify]))
+  if (!error) return SAVED
+  return String(error).includes('NOT NULL constraint failed: request.holds') ? CHANGED : UNKNOWN
 }

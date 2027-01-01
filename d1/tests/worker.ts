@@ -1,4 +1,5 @@
 // The four programs in a Worker, for run.ts. Between a read and its save it calls MEANWHILE, which is a function of the test.
+import type { D1Database, Fetcher, Request } from '@cloudflare/workers-types'
 import { ask, start } from '../../roleplay/engine/hooks/drive.ts'
 import { counted } from '../../roleplay/engine/tests/counted.ts'
 import { d1 } from '../hooks.ts'

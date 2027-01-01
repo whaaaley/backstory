@@ -1,5 +1,6 @@
 // The second trial in a Worker, for share.ts. `meanwhile` is SQL, in one transaction, that another request would run between the read and the save, `times` how often.
 // `breaks` says what goes wrong in the database: the read, the save before it is sent, the messages in the middle of it, or the reply of a save that was stored.
+import type { D1Database, D1PreparedStatement, Request } from '@cloudflare/workers-types'
 import { sendShare, type ShareCore, type ShareHooks } from '../hooks/shareDrive.ts'
 import { readShare, saveShares } from '../hooks/shareDatabase.ts'
 import module from './sendShare.wasm'

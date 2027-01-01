@@ -1,6 +1,8 @@
 // Carries what the core asks for to the hooks, and their answers back. Each number below is the core's.
 // It decides one thing by itself: when a hook throws, nothing was written, and the answer is Failed.
+import type { D1Database } from '@cloudflare/workers-types'
 import { exact, type Facts, readBookmark, saveTitle, text } from './database.ts'
+import { safeAsync } from '../../../roleplay/engine/hooks/safe.ts'
 
 export type Core = {
   found: (me: bigint, id: bigint, newTitle: number, there: number, owner: bigint, teamOwner: bigint, role: number, url: number) => [number, bigint, number, number]
@@ -27,9 +29,6 @@ const drive = async (core: Core, hooks: Hooks, db: D1Database, me: number, id: n
 }
 
 export const updateBookmark = async (core: Core, hooks: Hooks, db: D1Database, me: number, id: number, newTitle: string, request: string): Promise<Answer> => {
-  try {
-    return await drive(core, hooks, db, exact(me), exact(id), text(newTitle), text(request))
-  } catch {
-    return { kind: 'Failed' }
-  }
+  const { data, error } = await safeAsync(async () => drive(core, hooks, db, exact(me), exact(id), text(newTitle), text(request)))
+  return error ? { kind: 'Failed' } : data
 }

@@ -1,5 +1,6 @@
 // The trial in a Worker, for run.ts. `meanwhile` is SQL that another request would run between the read and the save, `times` how often.
 // `breaks` says what goes wrong in the database: the read, the save before it is sent, or the reply of a save that was stored.
+import type { D1Database, D1PreparedStatement, Request } from '@cloudflare/workers-types'
 import { updateBookmark, type Core, type Hooks } from '../hooks/drive.ts'
 import { readBookmark, saveTitle } from '../hooks/database.ts'
 import module from './updateBookmark.wasm'

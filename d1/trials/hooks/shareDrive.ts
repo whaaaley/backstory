@@ -1,7 +1,9 @@
 // Carries what the core of `sendShare` asks for to the hooks, and their answers back. Each number below is the core's.
 // It decides one thing by itself: when a hook throws, nothing was written, and the answer is Failed.
+import type { D1Database } from '@cloudflare/workers-types'
 import { exact, known, text } from './database.ts'
 import { readShare, saveShares, type Share } from './shareDatabase.ts'
+import { safeAsync } from '../../../roleplay/engine/hooks/safe.ts'
 
 export type ShareCore = {
   memory: WebAssembly.Memory
@@ -52,9 +54,6 @@ const drive = async (core: ShareCore, hooks: ShareHooks, db: D1Database, me: num
 }
 
 export const sendShare = async (core: ShareCore, hooks: ShareHooks, db: D1Database, me: number, id: number, friends: number[], message: string, request: string): Promise<ShareAnswer> => {
-  try {
-    return await drive(core, hooks, db, exact(me), exact(id), cleaned(friends), text(message), text(request))
-  } catch {
-    return { kind: 'Failed' }
-  }
+  const { data, error } = await safeAsync(async () => drive(core, hooks, db, exact(me), exact(id), cleaned(friends), text(message), text(request)))
+  return error ? { kind: 'Failed' } : data
 }

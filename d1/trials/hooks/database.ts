@@ -1,6 +1,8 @@
 // The two hooks of the trial. They fetch and store, and decide nothing.
 // Each one has a promise. The proof in ../proofs rests on them, and ../tests holds them to it.
 // When a hook throws, nothing was written.
+import type { D1Database } from '@cloudflare/workers-types'
+import { safeAsync } from '../../../roleplay/engine/hooks/safe.ts'
 
 // What was read, just as the database gave it.
 type Row = { owner: number; url: string; title: string; teamOwner: number | null; role: string | null }
@@ -56,11 +58,8 @@ export const saveTitle = async (db: D1Database, me: number, id: number, title: s
     .bind(me, id, request, text(url), text(old))
   const write = db.prepare('UPDATE bookmark SET title = ?1 WHERE id = ?2').bind(title, id)
 
-  try {
-    await db.batch([guard, write])
-    return SAVED
-  } catch (error) {
-    // D1 names the reason only in the text of its error. With other words it would be UNKNOWN, which is still true.
-    return String(error).includes('NOT NULL constraint failed: request.holds') ? CHANGED : UNKNOWN
-  }
+  const { error } = await safeAsync(() => db.batch([guard, write]))
+  if (!error) return SAVED
+  // D1 names the reason only in the text of its error. With other words it would be UNKNOWN, which is still true.
+  return String(error).includes('NOT NULL constraint failed: request.holds') ? CHANGED : UNKNOWN
 }

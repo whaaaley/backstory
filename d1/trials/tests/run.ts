@@ -4,19 +4,23 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { after, before, beforeEach, test } from 'node:test'
+import { URL } from 'node:url'
+import type { D1Database } from '@cloudflare/workers-types'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
+import { DATE } from '../../tests/runtime.ts'
 
 const here = (path: string) => new URL(path, import.meta.url)
 
-const script = (path: string) => ({ type: 'ESModule', path, contents: stripTypeScriptTypes(readFileSync(here(`../${path}`), 'utf8')) })
+const script = (path: string) => ({ type: 'ESModule' as const, path, contents: stripTypeScriptTypes(readFileSync(here(`../../../${path}`), 'utf8')) })
 const mf = new Miniflare(convertV4MiniflareOptions({
   modules: [
-    script('tests/worker.ts'),
-    script('hooks/drive.ts'),
-    script('hooks/database.ts'),
-    { type: 'CompiledWasm', path: 'tests/updateBookmark.wasm', contents: readFileSync(here('../../../roleplay/core/build/updateBookmark.wasm')) },
+    script('d1/trials/tests/worker.ts'),
+    script('d1/trials/hooks/drive.ts'),
+    script('d1/trials/hooks/database.ts'),
+    { type: 'CompiledWasm' as const, path: 'd1/trials/tests/updateBookmark.wasm', contents: readFileSync(here('../../../roleplay/core/build/updateBookmark.wasm')) },
+    script('roleplay/engine/hooks/safe.ts'),
   ],
-  compatibilityDate: '2026-12-01',
+  compatibilityDate: DATE,
   // Or it asks Cloudflare where this computer is, and keeps the answer in a file.
   cf: false,
   d1Databases: ['DB'],
@@ -38,7 +42,7 @@ const trace = async (me: number, more: Record<string, unknown> = {}): Promise<Ca
   const body = JSON.stringify({ me, id: article, title: 'New', request: `r${++number}`, ...more })
   const response = await mf.dispatchFetch('http://localhost', { method: 'POST', body })
   assert.equal(response.status, 200, await response.clone().text())
-  return response.json()
+  return await response.json() as Came
 }
 const ask = async (me: number, more: Record<string, unknown> = {}) => (await trace(me, more)).answer
 const [saved, changed, unknown] = [0, 1, 2]

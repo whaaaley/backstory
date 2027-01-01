@@ -1,6 +1,8 @@
 // The hooks to D1, Cloudflare's database. They keep the promises of roleplay's interface for any table of a program.
+import type { D1Database } from '@cloudflare/workers-types'
 import type { Fact, File, Procedure, Table } from '../roleplay/engine/hooks/file.ts'
 import { CHANGED, FAILED, type Found, type Hooks, SAVED, UNKNOWN, type Value } from '../roleplay/engine/hooks/interface.ts'
+import { safe, safeAsync } from '../roleplay/engine/hooks/safe.ts'
 
 // A name from the file stands in SQL only in quotes.
 const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`
@@ -65,22 +67,16 @@ const save = async (db: D1Database, file: File, procedure: Procedure, me: number
   const write = () => db.prepare(`UPDATE OR ABORT ${called(table.name)} SET ${sets.map(([field], i) => `${quoted(table.fields[field].name)} = ?${i + 2}`).join(', ')} WHERE id = ?1`)
     .bind(id, ...sets.map(([, value]) => value))
 
-  let batch: D1PreparedStatement[]
-  try {
-    batch = [db.prepare(LOOK), guard(), write()]
-  } catch {
-    // Nothing was sent yet.
-    return FAILED
-  }
-  try {
-    await db.batch(batch)
-    return SAVED
-  } catch (error) {
-    // LOOK stopped it, so the batch is undone.
-    if (String(error).includes('malformed JSON')) return FAILED
-    // D1 names the reason only in the text of its error. With other words it would be UNKNOWN, which is still true.
-    return String(error).includes('NOT NULL constraint failed: request.holds') ? CHANGED : UNKNOWN
-  }
+  const batch = safe(() => [db.prepare(LOOK), guard(), write()])
+  // Nothing was sent yet.
+  if (batch.error) return FAILED
+
+  const { error } = await safeAsync(() => db.batch(batch.data))
+  if (!error) return SAVED
+  // LOOK stopped it, so the batch is undone.
+  if (String(error).includes('malformed JSON')) return FAILED
+  // D1 names the reason only in the text of its error. With other words it would be UNKNOWN, which is still true.
+  return String(error).includes('NOT NULL constraint failed: request.holds') ? CHANGED : UNKNOWN
 }
 
 export const d1 = (db: D1Database): Hooks => ({

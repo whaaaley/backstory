@@ -1,5 +1,6 @@
 // A D1 that breaks, and one that others get in front of.
 // It breaks at the read, at the save before it is sent, behind a statement of the save, or at the reply of a save that was stored.
+import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 export type Breaks = 'read' | 'save' | 'reply' | { behind: number }
 
 export const broken = (db: D1Database, breaks?: Breaks): D1Database => ({

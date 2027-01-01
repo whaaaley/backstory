@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { after, before, test } from 'node:test'
+import { URL } from 'node:url'
+import type { D1Database } from '@cloudflare/workers-types'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { readFile } from '../../roleplay/engine/hooks/file.ts'
 import { CHANGED, FAILED, SAVED, type Value } from '../../roleplay/engine/hooks/interface.ts'
@@ -10,21 +12,22 @@ import { promises, type World } from '../../roleplay/engine/tests/promises.ts'
 import { built, home, type More, type Place, requests, wide } from '../../roleplay/engine/tests/requests.ts'
 import { d1 } from '../hooks.ts'
 import { broken, stepped } from './broken.ts'
+import { DATE } from './runtime.ts'
 
 const here = (path: string) => new URL(`../../${path}`, import.meta.url)
-const script = (path: string) => ({ type: 'ESModule', path, contents: stripTypeScriptTypes(readFileSync(here(path), 'utf8')) })
-const data = (name: string) => ({ type: 'Data', path: `d1/tests/${name}.program`, contents: readFileSync(here(`roleplay/engine/build/${name}.program`)) })
+const script = (path: string) => ({ type: 'ESModule' as const, path, contents: stripTypeScriptTypes(readFileSync(here(path), 'utf8')) })
+const data = (name: string) => ({ type: 'Data' as const, path: `d1/tests/${name}.program`, contents: readFileSync(here(`roleplay/engine/build/${name}.program`)) })
 
 // What each request that waits has to do meanwhile, by its number.
 const waiting = new Map<string, () => Promise<void>>()
 const mf = new Miniflare(convertV4MiniflareOptions({
   modules: [
     script('d1/tests/worker.ts'), script('d1/tests/broken.ts'), script('d1/hooks.ts'),
-    ...['hooks/drive', 'hooks/file', 'hooks/interface', 'tests/counted'].map((name) => script(`roleplay/engine/${name}.ts`)),
-    { type: 'CompiledWasm', path: 'd1/tests/engine.wasm', contents: readFileSync(here('roleplay/engine/build/engine.wasm')) },
+    ...['hooks/drive', 'hooks/file', 'hooks/interface', 'hooks/safe', 'tests/counted'].map((name) => script(`roleplay/engine/${name}.ts`)),
+    { type: 'CompiledWasm' as const, path: 'd1/tests/engine.wasm', contents: readFileSync(here('roleplay/engine/build/engine.wasm')) },
     ...['bookmarks', 'drafts', 'forms', 'notes'].map(data),
   ],
-  compatibilityDate: '2026-12-01',
+  compatibilityDate: DATE,
   // Or it asks Cloudflare where this computer is, and keeps the answer in a file.
   cf: false,
   d1Databases: ['DB'],
