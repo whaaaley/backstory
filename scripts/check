@@ -4,15 +4,21 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# What passes here has to be about that very commit, with nothing changed in it.
+# What passes here has to be about that very commit. A change in roleplay/ would be left out without a word, so it is refused first.
 pinned=$(git ls-files --stage roleplay | cut -d' ' -f2)
 [[ $(git -C roleplay rev-parse HEAD) = "$pinned" ]] || { echo "roleplay/ isn't at $pinned, the commit that git names here. git submodule update brings it back, and git add roleplay names another one"; exit 1; }
-# The settings of this computer could hide a new file from git, and Go would build it all the same.
-changed=$(git -C roleplay -c core.excludesFile=/dev/null status --porcelain --untracked-files=all)
+changed=$(git -C roleplay status --porcelain --untracked-files=all)
 [[ -z $changed ]] || { echo "something is changed in roleplay/"; echo "$changed"; exit 1; }
 
 WATERTIGHT=$(realpath "${WATERTIGHT:-../watertight}")
 export WATERTIGHT
+
+# All of it is built and tested in a new folder, with roleplay as the commit has it. So no file that git was told to ignore gets in.
+rm -rf build/check
+mkdir -p build/check/roleplay
+git -C roleplay archive "$pinned" | tar -x -C build/check/roleplay
+cp -r d1 package.json build/check
+cd build/check
 roleplay/scripts/engine --build
 roleplay/scripts/core build
 node --test --no-warnings --test-reporter=dot d1/tests/run.ts d1/trials/tests/run.ts d1/trials/tests/share.ts
