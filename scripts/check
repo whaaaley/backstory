@@ -13,12 +13,14 @@ changed=$(git -C roleplay status --porcelain --untracked-files=all)
 WATERTIGHT=$(realpath "${WATERTIGHT:-../watertight}")
 export WATERTIGHT
 
-# All of it is built and tested in a new folder, with roleplay as the commit has it. So no file that git was told to ignore gets in.
-rm -rf build/check
-mkdir -p build/check/roleplay
-git -C roleplay archive "$pinned" | tar -x -C build/check/roleplay
-cp -r d1 package.json build/check
-cd build/check
+# All of it is built and tested in a new folder, with roleplay as the commit has it. So no file that git was told to ignore gets in, and two checks at once don't meet.
+mkdir -p build
+fresh=$(mktemp -d "$PWD/build/check.XXXXXX")
+trap 'rm -rf "$fresh"' EXIT
+mkdir "$fresh/roleplay"
+git -C roleplay archive "$pinned" | tar -x -C "$fresh/roleplay"
+cp -r d1 package.json "$fresh"
+cd "$fresh"
 roleplay/scripts/engine --build
 roleplay/scripts/core build
 node --test --no-warnings --test-reporter=dot d1/tests/run.ts d1/trials/tests/run.ts d1/trials/tests/share.ts
