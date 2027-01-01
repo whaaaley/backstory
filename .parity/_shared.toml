@@ -3,6 +3,7 @@ include = [
   ".hooks/**",
   ".canon-shared/**",
   ".canon/canon.toml",
+  "scripts/check",
   ".gitattributes",
   ".gitignore",
   "motto.toml",

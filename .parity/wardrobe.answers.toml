@@ -5,3 +5,24 @@
 why = "Cloudflare's local runtime leaves its files in .wrangler/, and wardrobe has none"
 verdict = "project"
 behavior = "the runtime's files would show up as new in git"
+[files."scripts/check"]
+
+[[files."scripts/check".093420b65c72]]
+why = "Nothing here opens a browser, and Node can count which lines of the hooks the tests reach"
+verdict = "project"
+behavior = "the check would start a browser with nothing to show, and no longer count the lines"
+
+[[files."scripts/check".127c15085a77]]
+why = "There is one set of types here and no Vue, and the tests build roleplay's engine in a new folder from the commit git names"
+verdict = "project"
+behavior = "the type check would look for Vue files, and a changed roleplay/ could pass unseen"
+
+[[files."scripts/check".1917cea9acac]]
+why = "The glue here is for databases and is held to the promises of roleplay's hooks, while wardrobe builds pages from an example app"
+verdict = "project"
+behavior = "the hooks to D1 would go untested"
+
+[[files."scripts/check".f4986a0cb069]]
+why = "The usage line names the checks this file has: cov here, browser in wardrobe"
+verdict = "project"
+behavior = "the line would name a check that isn't there"
